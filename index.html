@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image Pos Collector — 2560×1440 3-Layer Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Toolbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span class="brand-title">Image Pos Collector</span>
+          <span class="badge-dim">2560×1440 · 16:9</span>
+        </div>
+        <div class="stage-meta" id="stage-scale-readout" title="Current viewport display scale of the 2560×1440 canvas">
+          Display: —
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="segmented" role="group" aria-label="Active Editable Layer">
+          <button type="button" class="seg-btn" data-active-layer="1" id="btn-active-l1" title="Select Layer 1 (unlocks drag if unlocked)">L1 BG</button>
+          <button type="button" class="seg-btn is-active" data-active-layer="2" id="btn-active-l2" title="Select Layer 2 (Character Splash)">L2 Splash</button>
+          <button type="button" class="seg-btn" data-active-layer="3" id="btn-active-l3" title="Select Layer 3 (UI Overlay)">L3 UI</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="tool-btn" id="btn-toggle-half-opacity" title="Toggle Layer 2 at 50% opacity (Shortcut: O)">
+          <span class="dot-indicator"></span>
+          L2 50% Opacity <kbd>O</kbd>
+        </button>
+        <button type="button" class="tool-btn is-active" id="btn-toggle-guides" title="Toggle center crosshair & safe guides (Shortcut: G)">
+          Guides <kbd>G</kbd>
+        </button>
+        <button type="button" class="tool-btn" id="btn-toggle-sidebar" title="Collapse/Expand inspector panel">
+          Panel
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Viewport Stage Area -->
+      <main class="stage-viewport" id="stage-viewport">
+        <div class="stage-frame" id="stage-frame">
+          <div class="canvas-stage" id="canvas-stage" tabindex="0" aria-label="2560 by 1440 composition canvas">
+            <!-- Checkerboard base -->
+            <div class="checkerboard-bg"></div>
+
+            <!-- Layer 1: Bottom Background (16:9 fixed ratio, position editable when unlocked, NOT in pos_export) -->
+            <div class="layer layer-1 is-locked" id="layer-1-el" data-layer="1">
+              <img id="layer-1-img" alt="Layer 1 Background" draggable="false" hidden />
+            </div>
+
+            <!-- Layer 2: Middle Interactive Agent Splash (any resolution, tracked in pos_export) -->
+            <div class="layer layer-2" id="layer-2-el" data-layer="2">
+              <div class="layer-2-transform" id="layer-2-transform">
+                <img id="layer-2-img" alt="Layer 2 Agent Splash" draggable="false" hidden />
+                <div class="layer-2-bbox" id="layer-2-bbox" hidden></div>
+              </div>
+            </div>
+
+            <!-- Layer 3: Top UI Overlay Frame (16:9 fixed ratio, pointer-events: none when locked, NOT in pos_export) -->
+            <div class="layer layer-3 is-locked" id="layer-3-el" data-layer="3">
+              <img id="layer-3-img" alt="Layer 3 UI Overlay" draggable="false" hidden />
+              <!-- Optional built-in Figma guide mockup when toggled -->
+              <svg class="sample-ui-guide" id="sample-ui-guide" viewBox="0 0 2560 1440" hidden>
+                <rect x="0" y="0" width="2560" height="1440" fill="none" stroke="rgba(99,102,241,0.35)" stroke-width="4" />
+                <!-- Sample bottom-left character name/stars block -->
+                <rect x="80" y="1060" width="680" height="300" rx="24" fill="rgba(15,18,26,0.55)" stroke="rgba(255,255,255,0.22)" stroke-width="3" stroke-dasharray="10 8" />
+                <text x="116" y="1135" fill="rgba(255,255,255,0.6)" font-size="32" font-family="sans-serif">Bottom-Left Name / Stars Safe Zone (80, 1060)</text>
+                <!-- Sample right frosted glass stats grid -->
+                <rect x="1480" y="96" width="980" height="1248" rx="28" fill="rgba(15,18,26,0.48)" stroke="rgba(255,255,255,0.22)" stroke-width="3" stroke-dasharray="10 8" />
+                <text x="1528" y="168" fill="rgba(255,255,255,0.6)" font-size="32" font-family="sans-serif">Right UI Card / Stats Grid Safe Zone (1480, 96)</text>
+              </svg>
+            </div>
+
+            <!-- Canvas Center & Guides Overlay (pointer-events: none) -->
+            <div class="guides-overlay" id="guides-overlay">
+              <div class="guide-v"></div>
+              <div class="guide-h"></div>
+              <div class="guide-thirds-v1"></div>
+              <div class="guide-thirds-v2"></div>
+              <div class="guide-thirds-h1"></div>
+              <div class="guide-thirds-h2"></div>
+            </div>
+
+            <!-- Empty Canvas Hint -->
+            <div class="empty-hint" id="empty-hint">
+              <div class="empty-hint-card">
+                <p class="empty-title">2560 × 1440 Canvas Ready</p>
+                <p class="empty-sub">Import images in the right panel, drop files onto the canvas, or paste with <kbd>Ctrl+V</kbd>.</p>
+                <p class="empty-sub">Drag to move Layer 2 · Scroll wheel to scale · <kbd>O</kbd> for 50% opacity</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live HUD overlay (screen-space, crisp text) -->
+          <div class="stage-hud" id="stage-hud">
+            <span id="hud-coords">x: 0, y: 0 · scale: 1.000</span>
+          </div>
+
+          <!-- File Drop Overlay -->
+          <div class="drop-overlay" id="drop-overlay" hidden>
+            <div class="drop-targets">
+              <div class="drop-zone" data-drop-layer="1">Drop as <strong>Layer 1</strong> (Background)</div>
+              <div class="drop-zone is-primary" data-drop-layer="2">Drop as <strong>Layer 2</strong> (Agent Splash)</div>
+              <div class="drop-zone" data-drop-layer="3">Drop as <strong>Layer 3</strong> (UI Overlay)</div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Inspector Sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <!-- Layer Stack Section -->
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Layers (Top → Bottom)</h2>
+            <span class="hint-text">Paste: Ctrl+V → Active</span>
+          </div>
+
+          <!-- LAYER 3: Top UI Overlay -->
+          <div class="layer-card" id="card-layer-3" data-layer-card="3">
+            <div class="layer-card-head">
+              <div class="layer-title-group">
+                <span class="layer-badge l3">L3</span>
+                <div>
+                  <div class="layer-name">UI Overlay Frame</div>
+                  <div class="layer-sub" id="l3-meta">16:9 · pointer-events: none</div>
+                </div>
+              </div>
+              <div class="layer-actions">
+                <button type="button" class="icon-btn" id="l3-vis-btn" title="Toggle visibility">👁</button>
+                <button type="button" class="icon-btn is-locked" id="l3-lock-btn" title="Unlock to reposition Layer 3 (not exported)">🔒</button>
+              </div>
+            </div>
+
+            <div class="layer-controls-row">
+              <label class="file-btn">
+                Upload PNG
+                <input type="file" id="l3-file-input" accept="image/*" hidden />
+              </label>
+              <button type="button" class="mini-btn" id="l3-sample-btn" title="Toggle built-in Figma layout guide">Guide</button>
+              <button type="button" class="mini-btn" id="l3-reset-btn" title="Reset Layer 3 offset to (0, 0)">Reset</button>
+              <button type="button" class="mini-btn danger" id="l3-clear-btn" title="Remove Layer 3 image">Clear</button>
+            </div>
+
+            <div class="layer-inline-sliders">
+              <label class="inline-slider">
+                <span>Opacity</span>
+                <input type="range" id="l3-opacity" min="0" max="1" step="0.05" value="1" />
+                <span class="mono-val" id="l3-opacity-val">100%</span>
+              </label>
+              <div class="inline-offset-note" id="l3-offset-readout" hidden>
+                Offset: <span class="mono-val">0, 0</span> (excluded from export)
+              </div>
+            </div>
+          </div>
+
+          <!-- LAYER 2: Middle Interactive Agent Splash -->
+          <div class="layer-card is-selected" id="card-layer-2" data-layer-card="2">
+            <div class="layer-card-head">
+              <div class="layer-title-group">
+                <span class="layer-badge l2">L2</span>
+                <div>
+                  <div class="layer-name">Agent Splash (Exported)</div>
+                  <div class="layer-sub" id="l2-meta">Any size · No image loaded</div>
+                </div>
+              </div>
+              <div class="layer-actions">
+                <button type="button" class="icon-btn" id="l2-vis-btn" title="Toggle visibility">👁</button>
+                <button type="button" class="icon-btn" id="l2-half-op-btn" title="Toggle 50% opacity preview">½</button>
+              </div>
+            </div>
+
+            <!-- Upload or Load from static.nanoka.cc -->
+            <div class="layer-controls-row">
+              <label class="file-btn primary">
+                Upload Splash
+                <input type="file" id="l2-file-input" accept="image/*" hidden />
+              </label>
+              <button type="button" class="mini-btn" id="l2-center-btn" title="Center image at (0, 0)">Center</button>
+              <button type="button" class="mini-btn" id="l2-fit-h-btn" title="Scale to fit 1440px height">Fit H</button>
+              <button type="button" class="mini-btn danger" id="l2-clear-btn" title="Clear Layer 2 image">Clear</button>
+            </div>
+
+            <!-- Nanoka item_id loader -->
+            <div class="nanoka-loader">
+              <div class="input-row">
+                <input type="text" id="item-id-input" placeholder="item_id (e.g. 1011) or image URL" spellcheck="false" />
+                <button type="button" class="mini-btn accent" id="btn-load-nanoka">Load</button>
+              </div>
+              <details class="template-details">
+                <summary>URL template (static.nanoka.cc)</summary>
+                <input type="text" id="nanoka-template-input" value="https://static.nanoka.cc/zzz/IconRole{item_id}.webp" spellcheck="false" />
+              </details>
+            </div>
+
+            <!-- Transform Controls for Layer 2 -->
+            <div class="transform-grid">
+              <label class="num-field">
+                <span>offset_x</span>
+                <input type="number" id="l2-x-input" step="1" value="0" />
+              </label>
+              <label class="num-field">
+                <span>offset_y</span>
+                <input type="number" id="l2-y-input" step="1" value="0" />
+              </label>
+              <label class="num-field">
+                <span>scale</span>
+                <input type="number" id="l2-scale-input" step="0.01" min="0.02" max="10" value="1.000" />
+              </label>
+            </div>
+
+            <div class="layer-inline-sliders">
+              <label class="inline-slider">
+                <span>Scale</span>
+                <input type="range" id="l2-scale-slider" min="0.1" max="3.5" step="0.005" value="1" />
+                <span class="mono-val" id="l2-scale-val">1.00×</span>
+              </label>
+              <label class="inline-slider">
+                <span>Opacity</span>
+                <input type="range" id="l2-opacity" min="0.1" max="1" step="0.05" value="1" />
+                <span class="mono-val" id="l2-opacity-val">100%</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- LAYER 1: Bottom Background -->
+          <div class="layer-card" id="card-layer-1" data-layer-card="1">
+            <div class="layer-card-head">
+              <div class="layer-title-group">
+                <span class="layer-badge l1">L1</span>
+                <div>
+                  <div class="layer-name">Background</div>
+                  <div class="layer-sub" id="l1-meta">16:9 · Locked</div>
+                </div>
+              </div>
+              <div class="layer-actions">
+                <button type="button" class="icon-btn" id="l1-vis-btn" title="Toggle visibility">👁</button>
+                <button type="button" class="icon-btn is-locked" id="l1-lock-btn" title="Unlock to reposition Layer 1 (not exported)">🔒</button>
+              </div>
+            </div>
+
+            <div class="layer-controls-row">
+              <label class="file-btn">
+                Upload BG
+                <input type="file" id="l1-file-input" accept="image/*" hidden />
+              </label>
+              <select id="l1-preset-select" class="mini-select" title="Quick test backdrop gradient">
+                <option value="">Preset BG…</option>
+                <option value="none">Transparent</option>
+                <option value="dark">ZZZ Obsidian</option>
+                <option value="amber">Warm Amber Glow</option>
+                <option value="cyan">Ether Cyan Glow</option>
+              </select>
+              <button type="button" class="mini-btn" id="l1-reset-btn" title="Reset Layer 1 offset to (0, 0)">Reset</button>
+              <button type="button" class="mini-btn danger" id="l1-clear-btn" title="Clear Layer 1">Clear</button>
+            </div>
+
+            <div class="inline-offset-note" id="l1-offset-readout" hidden>
+              Offset: <span class="mono-val">0, 0</span> (excluded from export)
+            </div>
+          </div>
+        </section>
+
+        <!-- pos_export Section -->
+        <section class="panel-section export-section">
+          <div class="section-header">
+            <h2>pos_export</h2>
+            <div class="tab-pills">
+              <button type="button" class="tab-pill is-active" data-export-tab="current">Current</button>
+              <button type="button" class="tab-pill" data-export-tab="batch">Batch (<span id="batch-count">0</span>)</button>
+            </div>
+          </div>
+
+          <div class="export-options-row">
+            <label class="compact-select">
+              <span>Origin</span>
+              <select id="anchor-mode-select">
+                <option value="center">Center Offset (0,0 = canvas center)</option>
+                <option value="top-left">Top-Left (0,0 = canvas top-left)</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- Current Item Export Tab -->
+          <div class="export-tab-body" id="tab-current">
+            <pre class="json-preview" id="json-preview"></pre>
+            <div class="export-actions">
+              <button type="button" class="action-btn primary" id="btn-copy-json">Copy JSON</button>
+              <button type="button" class="action-btn" id="btn-save-batch" title="Save current item_id into Batch Collection">+ Save to Batch</button>
+              <button type="button" class="action-btn" id="btn-download-current">Download</button>
+            </div>
+            <div class="import-json-row">
+              <button type="button" class="text-link-btn" id="btn-import-json">Paste / Import JSON coordinates…</button>
+            </div>
+          </div>
+
+          <!-- Batch Collection Tab -->
+          <div class="export-tab-body" id="tab-batch" hidden>
+            <div class="batch-list" id="batch-list">
+              <div class="batch-empty">No saved entries yet. Set an <code>item_id</code> and click <strong>+ Save to Batch</strong>.</div>
+            </div>
+            <div class="export-actions">
+              <button type="button" class="action-btn primary" id="btn-copy-batch">Copy All</button>
+              <button type="button" class="action-btn" id="btn-download-batch">Download pos_export.json</button>
+              <button type="button" class="action-btn danger-outline" id="btn-clear-batch">Clear</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
